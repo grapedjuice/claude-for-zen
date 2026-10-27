@@ -1,0 +1,51 @@
+{
+  "manifest_version": 2,
+  "name": "Claude for Zen",
+  "version": "1.0.0",
+  "description": "Unofficial: let Claude Code see and control Zen — tabs, clicks, typing, screenshots and page reading.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "claude-for-zen@local",
+      "strict_min_version": "142.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg",
+    "128": "icons/icon.svg"
+  },
+  "permissions": [
+    "tabs",
+    "<all_urls>",
+    "webRequest",
+    "storage"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ],
+    "persistent": true
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "browser_action": {
+    "default_title": "Claude for Zen",
+    "default_popup": "popup/popup.html",
+    "default_icon": "icons/icon.svg"
+  },
+  "homepage_url": "https://github.com/grapedjuice/claude-for-zen"
+}

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Claude for Zen</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-navigate" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0c2.5 2.4 3.8 5.4 3.8 9s-1.3 6.6-3.8 9m0-18C9.5 5.4 8.2 8.4 8.2 12s1.3 6.6 3.8 9M3.5 9h17M3.5 15h17" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-computer" viewBox="0 0 24 24"><path d="M5 3l14 7.5-6.2 1.6L10 18z" fill="currentColor"/></symbol>
+    <symbol id="i-screenshot" viewBox="0 0 24 24"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-read" viewBox="0 0 24 24"><path d="M5 5h14M5 10h14M5 15h9M5 20h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-tabs" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 10h18M8 6V4h8v2" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M5 7l5 5-5 5M12 17h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-form" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 12h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  </svg>
+
+  <header>
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.5l1.9 6.4 6.4-2.6-4.1 5.5 5.6 3.7-6.7.3.9 6.7L12 16l-4 5.5.9-6.7-6.7-.3 5.6-3.7-4.1-5.5 6.4 2.6z"/></svg>
+    </div>
+    <div class="titles">
+      <h1>Claude for Zen</h1>
+      <p id="status" class="status"><span class="dot"></span><span id="status-text" class="ellipsis">Looking for Claude Code…</span></p>
+    </div>
+    <label class="switch" title="Allow Claude to control Zen">
+      <input id="allow" type="checkbox" checked>
+      <span class="track"><span class="thumb"></span></span>
+    </label>
+  </header>
+
+  <section id="pair" class="card pair" hidden>
+    <h3>Pair with Claude Code</h3>
+    <p class="muted">In your <code>claude-for-zen</code> folder, run this once and paste the key it prints. It proves to each side that the other is genuine.</p>
+    <pre>npm run pair</pre>
+    <form id="pair-form">
+      <input id="pair-key" type="password" autocomplete="off" spellcheck="false" placeholder="Pairing key" aria-label="Pairing key">
+      <button type="submit">Pair</button>
+    </form>
+    <p id="pair-error" class="error" role="alert"></p>
+  </section>
+
+  <section id="sessions" class="card"></section>
+
+  <section class="activity">
+    <div class="section-head">
+      <h2>Activity</h2>
+      <button id="clear" class="link" type="button">Clear</button>
+    </div>
+    <ol id="log"></ol>
+    <div id="empty" class="empty">
+      <p>No actions yet.</p>
+      <p class="muted">Ask Claude Code to do something in Zen, like “summarize my GitHub notifications”.</p>
+    </div>
+  </section>
+
+  <details id="setup">
+    <summary>Setup &amp; pairing</summary>
+    <p class="muted">In your <code>claude-for-zen</code> folder, register the bridge with Claude Code once, then restart Claude Code:</p>
+    <pre>npm install
+npm run setup</pre>
+    <p class="muted">Running sessions are found automatically. <a href="https://github.com/grapedjuice/claude-for-zen#readme" target="_blank" rel="noopener">Setup guide</a></p>
+    <button id="show-pair" class="link" type="button">Enter a new pairing key…</button>
+  </details>
+
+  <script src="popup.js"></script>
+</body>
+</html>

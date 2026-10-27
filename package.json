@@ -1,0 +1,45 @@
+{
+  "name": "claude-for-zen",
+  "version": "1.0.0",
+  "description": "Let Claude Code see and control the Zen browser (or Firefox): tabs, clicks, typing, screenshots and page reading.",
+  "type": "module",
+  "license": "MIT",
+  "author": "grapedjuice",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/grapedjuice/claude-for-zen.git"
+  },
+  "homepage": "https://github.com/grapedjuice/claude-for-zen#readme",
+  "bugs": "https://github.com/grapedjuice/claude-for-zen/issues",
+  "keywords": [
+    "claude",
+    "claude-code",
+    "mcp",
+    "zen-browser",
+    "firefox",
+    "browser-automation"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "claude-for-zen": "server/index.js"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "pair": "node server/index.js --pair",
+    "build": "web-ext build --source-dir extension --artifacts-dir dist --filename claude-for-zen.xpi --overwrite-dest",
+    "lint": "web-ext lint --source-dir extension"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "ws": "^8.22.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "web-ext": "^9.0.0"
+  },
+  "overrides": {
+    "body-parser": "^2.4.0"
+  }
+}
