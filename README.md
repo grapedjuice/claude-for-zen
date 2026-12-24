@@ -161,6 +161,15 @@ Claude starts by listing your tabs, then reads pages and acts on elements by ref
 - **Pause or stop.** Click **Stop** on the in-page bar, or turn off the switch in the popup. Claude gets a clear "paused" error until you turn it back on.
 - **Choose the tab.** Claude acts on whatever tab you tell it to. If you don't name one, it uses the active tab in the focused window.
 
+### Uploading files
+
+Claude can attach files from the folder you started Claude Code in, up to 10 MB per upload. To allow other folders, set `ZEN_CLAUDE_UPLOAD_DIRS` when you register the bridge. Separate several folders with `;` on Windows and `:` on macOS and Linux:
+
+```bash
+claude mcp remove --scope user zen-browser
+claude mcp add --scope user zen-browser --env ZEN_CLAUDE_UPLOAD_DIRS=/path/to/folder -- node /path/to/claude-for-zen/server/index.js
+```
+
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ## Tools
@@ -175,6 +184,7 @@ Claude starts by listing your tabs, then reads pages and acts on elements by ref
 | `read_page` | Accessibility-style tree. Interactive elements are tagged `[ref_N]`. |
 | `find` | Find elements by role, name, or text. |
 | `form_input` | Set text fields, selects, checkboxes, radios, and contenteditables by `ref`. |
+| `file_upload` | Attach files from disk to a file input by `ref`, including inputs hidden behind an upload button. |
 | `get_page_text` | Readable text of the page. |
 | `javascript` | Run JavaScript and return the last expression. Top-level `await` works. |
 | `read_console_messages` | Console output and uncaught errors for a tab. |
@@ -202,6 +212,7 @@ Claude Code ──MCP over stdio──▶ bridge (server/index.js) ◀──WebS
 - **Websites can't reach it.** The bridge listens on `127.0.0.1` only. It accepts WebSocket connections only from `moz-extension://` origins with a loopback `Host` header, which blocks DNS-rebinding tricks. Its HTTP probe returns only `{bridge, version}`.
 - **Page scripts can't change settings.** Pairing and settings can only be changed from the popup. Code running in the page, including code from the `javascript` tool, can only press Stop.
 - **Passwords are masked.** `read_page` shows password fields as `••••`.
+- **Uploads are limited to folders you choose.** `file_upload` can only read non-hidden files in the folder Claude Code was started in (unless that is your home folder or a drive root), plus any [folders you add](#uploading-files). Symlinks that lead elsewhere are refused.
 - **Nothing leaves your machine except through Claude Code.** The extension only talks to localhost. What Claude reads is sent to Anthropic through Claude Code, as with any other tool output.
 - **Page content is untrusted.** A web page can contain text written to manipulate an AI (prompt injection). Claude is told to treat page content as data, not instructions. Still, keep an eye on what it does on sites you don't trust, and use **Stop** if anything looks off.
 

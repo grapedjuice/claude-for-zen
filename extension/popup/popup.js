@@ -4,13 +4,13 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const ICON_FOR = {
   navigate: "navigate", computer: "computer", screenshot: "screenshot", read_page: "read", get_page_text: "read",
   find: "find", tabs_context: "tabs", tabs_create: "tabs", tabs_close: "tabs", tabs_select: "tabs", resize_window: "tabs",
-  javascript: "code", read_console_messages: "code", read_network_requests: "code", form_input: "form",
+  javascript: "code", read_console_messages: "code", read_network_requests: "code", form_input: "form", file_upload: "form",
 };
 const LABEL = {
   navigate: "Navigate", computer: "Interact", screenshot: "Screenshot", read_page: "Read page", get_page_text: "Read text",
   find: "Find", tabs_context: "List tabs", tabs_create: "New tab", tabs_close: "Close tab", tabs_select: "Switch tab",
   resize_window: "Resize window", javascript: "Run script", read_console_messages: "Console", read_network_requests: "Network",
-  form_input: "Fill field",
+  form_input: "Fill field", file_upload: "Attach file",
 };
 
 function ago(t) {

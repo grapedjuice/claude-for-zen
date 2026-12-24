@@ -25,7 +25,7 @@
 
   // ---------- roles & names ----------
 
-  const INPUT_ROLES = { checkbox: "checkbox", radio: "radio", range: "slider", button: "button", submit: "button", reset: "button", image: "button", search: "searchbox", number: "spinbutton" };
+  const INPUT_ROLES = { checkbox: "checkbox", radio: "radio", range: "slider", button: "button", submit: "button", reset: "button", image: "button", file: "button", search: "searchbox", number: "spinbutton" };
   const TAG_ROLES = { A: "link", BUTTON: "button", SELECT: "combobox", TEXTAREA: "textbox", NAV: "navigation", MAIN: "main", HEADER: "banner", FOOTER: "contentinfo", ASIDE: "complementary", FORM: "form", DIALOG: "dialog", IMG: "img", UL: "list", OL: "list", LI: "listitem", TABLE: "table", TR: "row", TH: "columnheader", TD: "cell", SUMMARY: "button", OPTION: "option", LABEL: "label", IFRAME: "iframe", VIDEO: "video", AUDIO: "audio", SECTION: "region", ARTICLE: "article" };
   const INTERACTIVE_ROLES = new Set(["link", "button", "textbox", "searchbox", "combobox", "checkbox", "radio", "slider", "spinbutton", "switch", "tab", "menuitem", "menuitemcheckbox", "menuitemradio", "option", "treeitem", "listbox"]);
   const STRUCTURAL_ROLES = new Set(["navigation", "main", "banner", "contentinfo", "complementary", "form", "dialog", "alertdialog", "list", "table", "row", "region", "article", "heading", "img", "tablist", "menu", "menubar", "toolbar", "listitem", "cell", "columnheader", "iframe", "video", "audio", "alert", "status", "label"]);
@@ -48,6 +48,8 @@
     return s.length > n ? s.slice(0, n - 1) + "…" : s;
   };
 
+  const isFileInput = (el) => el.tagName === "INPUT" && el.type === "file";
+
   function nameOf(el, role) {
     const aria = el.getAttribute("aria-label");
     if (aria) return clean(aria);
@@ -59,6 +61,7 @@
     if (el.labels?.length) return clean(el.labels[0].textContent);
     if (el.tagName === "IMG") return clean(el.alt || el.title);
     if (el.tagName === "INPUT" && /^(submit|button|reset)$/.test(el.type)) return clean(el.value);
+    if (isFileInput(el)) return clean(el.title || el.name || el.id);
     if (role === "textbox" || role === "searchbox" || role === "combobox" || role === "spinbutton") {
       return clean(el.placeholder || el.title || el.getAttribute("aria-placeholder") || el.name);
     }
@@ -75,6 +78,12 @@
     const bits = [];
     if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") {
       if (el.type === "checkbox" || el.type === "radio") bits.push(el.checked ? "checked" : "unchecked");
+      else if (isFileInput(el)) {
+        bits.push("type=file");
+        if (el.accept) bits.push(`accept="${clean(el.accept, 80)}"`);
+        if (el.multiple) bits.push("multiple");
+        if (el.files.length) bits.push(`value="${clean([...el.files].map((f) => f.name).join(", "), 80)}"`);
+      }
       else if (el.type === "password") { if (el.value) bits.push(`value="••••"`); }
       else if (el.value) bits.push(`value="${clean(el.value, 80)}"`);
     } else if (el.tagName === "SELECT") {
@@ -148,6 +157,21 @@
     };
     walk(root, 0);
     return { text: out.join("\n"), truncated };
+  }
+
+  // Upload buttons usually hide the real file input, so list those apart from the visible tree.
+  function hiddenFileInputs(root) {
+    const found = [];
+    const walk = (node, hidden) => {
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        hidden ||= !visible(node);
+        if (hidden && isFileInput(node)) found.push(node);
+        if (node.shadowRoot) for (const c of node.shadowRoot.children) walk(c, hidden);
+      }
+      for (const c of node.children) walk(c, hidden);
+    };
+    walk(root, false);
+    return found;
   }
 
   // ---------- geometry & synthetic input ----------
@@ -410,9 +434,33 @@
     throw new Error(`${ref} (${describe(el)}) is not a form field.`);
   }
 
+  function fileUpload(ref, files) {
+    let el = elFor(ref);
+    if (el.tagName === "LABEL" && el.control) el = el.control;
+    if (!isFileInput(el)) throw new Error(`${ref} (${describe(el)}) is not a file input. Use find with the query "file" to locate it; it may be hidden.`);
+    if (el.disabled) throw new Error(`${ref} is disabled.`);
+    if (files.length > 1 && !el.multiple) throw new Error(`${ref} accepts only one file.`);
+    pulse();
+    // window.* builds the objects in the page's realm; otherwise the page can't read them.
+    const dt = new window.DataTransfer();
+    for (const f of files) {
+      const bytes = Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0));
+      dt.items.add(new window.File([bytes], f.name, { type: f.type }));
+    }
+    el.files = dt.files;
+    el.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    return `Attached ${files.map((f) => `"${f.name}"`).join(", ")} to ${describe(el)}.`;
+  }
+
   function find(query) {
     const q = query.toLowerCase().trim();
     const hits = [];
+    const hiddenInputs = hiddenFileInputs(document.body);
+    for (const el of hiddenInputs) {
+      const hay = `file upload ${nameOf(el, "button")} ${el.id} ${el.accept}`.toLowerCase();
+      if (hay.includes(q)) hits.push({ el, role: "button", interactive: true, exact: false });
+    }
     for (const el of document.querySelectorAll("body *")) {
       if (SKIP.has(el.tagName.toUpperCase()) || el.id === "claude-for-zen-overlay") continue;
       let role = roleOf(el);
@@ -425,7 +473,7 @@
         continue;
       }
       const name = nameOf(el, role);
-      const hay = `${role} ${name} ${el.getAttribute("placeholder") ?? ""} ${el.id} ${interactive ? "" : clean(el.textContent?.slice(0, 600), 300)}`.toLowerCase();
+      const hay = `${role} ${name} ${el.getAttribute("placeholder") ?? ""} ${el.id} ${isFileInput(el) ? "file upload" : ""} ${interactive ? "" : clean(el.textContent?.slice(0, 600), 300)}`.toLowerCase();
       if (!hay.includes(q) || !visible(el)) continue;
       hits.push({ el, role, interactive, exact: name.toLowerCase() === q });
     }
@@ -563,12 +611,14 @@
       pulse();
       const root = ref_id ? elFor(ref_id) : document.body ?? document.documentElement;
       const { text, truncated } = buildTree(root, filter === "interactive", max_chars);
+      const hidden = hiddenFileInputs(root).map((el) => line(el, "button", 0)).join("\n");
       const se = document.scrollingElement;
       const head = `Title: ${document.title}\nURL: ${location.href}\nViewport: ${innerWidth}x${innerHeight}, scrolled ${Math.round(se.scrollTop)}/${Math.round(se.scrollHeight - innerHeight)}px\n`;
-      return { text: head + "\n" + (text || "(no visible content)") + (truncated ? `\n…(truncated at ${max_chars} chars — use ref_id or filter: "interactive" to narrow)` : "") };
+      return { text: head + "\n" + (text || "(no visible content)") + (truncated ? `\n…(truncated at ${max_chars} chars — use ref_id or filter: "interactive" to narrow)` : "") + (hidden ? `\n\nHidden file inputs (use file_upload):\n${hidden}` : "") };
     },
     find: ({ query }) => { pulse(); return { text: find(query) }; },
     form_input: ({ ref, value }) => ({ text: formInput(ref, value) }),
+    file_upload: ({ ref, files }) => ({ text: fileUpload(ref, files) }),
     page_text: ({ max_chars }) => { pulse(); return { text: pageText(max_chars) }; },
     console: ({ onlyErrors, pattern, limit = 100, clear }) => {
       const consoleBuf = window.__zenConsole?.buf;
