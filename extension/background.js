@@ -425,6 +425,7 @@ const SUMMARY = {
   computer: (a) => [a.action.replace(/_/g, " "), a.ref ?? (a.coordinate ? `(${a.coordinate.join(", ")})` : ""), a.text ? `“${a.text.slice(0, 40)}”` : ""].filter(Boolean).join(" "),
   find: (a) => `“${a.query}”`,
   form_input: (a) => `${a.ref} = ${String(a.value).slice(0, 40)}`,
+  file_upload: (a) => a.files.map((f) => f.name).join(", "),
   javascript: (a) => a.code.slice(0, 60),
   tabs_close: (a) => `tab ${a.tabId}`,
   tabs_select: (a) => `tab ${a.tabId}`,
@@ -526,6 +527,11 @@ const TOOLS = {
 
   async form_input({ ref, value, tabId }) {
     const res = await contentOk(await resolveTab(tabId), { cmd: "form_input", ref, value });
+    return text(res.text);
+  },
+
+  async file_upload({ ref, files, tabId }) {
+    const res = await contentOk(await resolveTab(tabId), { cmd: "file_upload", ref, files });
     return text(res.text);
   },
 
