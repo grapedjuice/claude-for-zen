@@ -381,16 +381,23 @@ async function zoom(tab, region) {
 // ---------- JavaScript ----------
 
 // Ways to run the user's code, most faithful first. Plain code returns its last
-// expression natively; top-level await needs an async wrapper, where we guess that the
-// last line is the value to return and fall back to no return if that doesn't parse.
+// expression natively; top-level await needs an async wrapper, where we look for the last
+// expression by trying ever more trailing lines, and fall back to no return if none parses.
+// One attempt per line, 50 at most.
 function codeVariants(code) {
   if (!/\bawait\b/.test(code)) return [code];
-  const lines = code.trimEnd().split("\n");
-  const last = lines.pop().trim().replace(/;$/, "");
-  // Runtime errors are caught inside the wrapper, so a rejected executeScript can only
-  // mean the variant failed to parse; that makes retrying safe (the code never ran).
-  const wrap = (body) => `(async () => { try {\n${body}\n} catch (e) { return { __zenError: String((e && e.stack) || e) }; } })()`;
-  return [wrap([...lines, `return (${last});`].join("\n")), wrap(code)];
+  const lines = code.trimEnd().replace(/;$/, "").split("\n");
+  // Runtime errors are caught inside the wrapper, so a rejected executeScript means the
+  // variant failed to parse (the code never ran, retrying is safe) or, checked in
+  // runUserCode, that it ran but its result can't be cloned.
+  // Unlike in Chrome, e.stack doesn't include the message.
+  const wrap = (body) => `(async () => { try {\n${body}\n} catch (e) { return { __zenError: String(e) + "\\n" + ((e && e.stack) || "") }; } })()`;
+  const variants = [];
+  for (let i = lines.length - 1; i >= 0 && variants.length < 50; i--) {
+    // The newline before the bracket keeps a trailing // comment from swallowing it.
+    variants.push(wrap([...lines.slice(0, i), `return (${lines.slice(i).join("\n")}\n);`].join("\n")));
+  }
+  return [...variants, wrap(code)];
 }
 
 async function runUserCode(tabId, code) {
@@ -402,8 +409,8 @@ async function runUserCode(tabId, code) {
       [result] = await browser.tabs.executeScript(tabId, { code: variant });
     } catch (err) {
       lastErr = err;
-      if (variants.length > 1) continue;
-      throw err;
+      if (/non-structured-clonable/.test(err?.message)) throw err;
+      continue;
     }
     if (result && typeof result === "object" && "__zenError" in result) throw new Error(result.__zenError);
     return result;
