@@ -171,7 +171,7 @@ Claude starts by listing your tabs, then reads pages and acts on elements by ref
 | `tabs_create` · `tabs_select` · `tabs_close` | Open, focus, and close tabs. |
 | `navigate` | Go to a URL, or `back` / `forward`, and wait for the page to load. |
 | `screenshot` | Capture the visible tab as an image. |
-| `computer` | `left_click`, `right_click`, `double_click`, `triple_click`, `hover`, `type`, `key`, `scroll`, `scroll_to`, `wait`, `screenshot`, `zoom`. Targets elements by `ref` or by coordinate. |
+| `computer` | `left_click`, `right_click`, `double_click`, `triple_click`, `left_click_drag`, `hover`, `type`, `key`, `scroll`, `scroll_to`, `wait`, `screenshot`, `zoom`. Targets elements by `ref` or by coordinate. |
 | `read_page` | Accessibility-style tree. Interactive elements are tagged `[ref_N]`. |
 | `find` | Find elements by role, name, or text. |
 | `form_input` | Set text fields, selects, checkboxes, radios, and contenteditables by `ref`. |
@@ -210,6 +210,7 @@ Claude Code ──MCP over stdio──▶ bridge (server/index.js) ◀──WebS
 ## Limitations
 
 - **Synthesized input.** Firefox has no `chrome.debugger` API, so clicks and keys are generated inside the page and have `event.isTrusted = false`. Most sites don't care, but some captchas and anti-bot checks ignore this kind of input.
+- **Drag and drop.** Some boards and sliders only follow a real mouse, because Firefox doesn't let simulated ones capture the pointer. Sliders can often be moved with the arrow keys instead.
 - **Native dropdowns.** `<select>` dropdowns can't be opened by clicking. Claude uses `form_input` for them instead.
 - **Iframes.** The extension only works in a page's top-level frame, so it can't type into fields inside iframes.
 - **Browser pages.** `about:` pages and addons.mozilla.org are off-limits to all extensions.
