@@ -410,10 +410,18 @@
     throw new Error(`${ref} (${describe(el)}) is not a form field.`);
   }
 
+  // Every element under root, including those in open shadow roots.
+  function* elementsIn(root) {
+    for (const el of root.querySelectorAll("*")) {
+      yield el;
+      if (el.shadowRoot) yield* elementsIn(el.shadowRoot);
+    }
+  }
+
   function find(query) {
     const q = query.toLowerCase().trim();
     const hits = [];
-    for (const el of document.querySelectorAll("body *")) {
+    for (const el of elementsIn(document.body)) {
       if (SKIP.has(el.tagName.toUpperCase()) || el.id === "claude-for-zen-overlay") continue;
       let role = roleOf(el);
       const interactive = isInteractive(el, role);
