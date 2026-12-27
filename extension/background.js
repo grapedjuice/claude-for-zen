@@ -506,8 +506,8 @@ const TOOLS = {
       return text(`Waited ${args.duration ?? 1}s.`);
     }
     const k = shotScale.get(tab.id) ?? 1;
-    const point = args.coordinate ? args.coordinate.map((v) => v * k) : null;
-    const res = await contentOk(tab, { cmd: "computer", action, point, ref: args.ref, text: args.text, direction: args.scroll_direction, amount: args.scroll_amount });
+    const css = (point) => (point ? point.map((v) => v * k) : null);
+    const res = await contentOk(tab, { cmd: "computer", action, point: css(args.coordinate), ref: args.ref, to: css(args.to_coordinate), toRef: args.to_ref, text: args.text, direction: args.scroll_direction, amount: args.scroll_amount });
     // Give the page a moment to react (navigation, re-render) before the next step.
     await sleep(action === "hover" || action === "scroll" ? 150 : 350);
     return text(res.text);

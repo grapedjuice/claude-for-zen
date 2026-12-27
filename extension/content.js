@@ -196,7 +196,7 @@
 
   function mouse(el, type, x, y, extra = {}) {
     const Ctor = type.startsWith("pointer") ? PointerEvent : MouseEvent;
-    el.dispatchEvent(new Ctor(type, {
+    return el.dispatchEvent(new Ctor(type, {
       bubbles: true, cancelable: true, composed: true, view: window,
       clientX: x, clientY: y, screenX: x + screenX, screenY: y + screenY,
       pointerId: 1, pointerType: "mouse", isPrimary: true, ...extra,
@@ -238,6 +238,95 @@
       if (el.select) el.select();
       else getSelection().selectAllChildren(block);
     }
+  }
+
+  // ---------- drag and drop ----------
+
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  const DRAG_STEPS = 8; // few, because timers in background tabs only fire once a second
+
+  function draggableAt(el) {
+    for (let n = el; n; n = n.parentElement ?? n.getRootNode().host) if (n.draggable) return n;
+    return null;
+  }
+
+  // toEl stands in for points outside the viewport.
+  async function drag(el, x, y, toX, toY, toEl) {
+    if (el.tagName === "INPUT" && el.type === "range") return dragRange(el, toX, toY);
+    const target = (px, py) => elementAt(px, py) ?? toEl ?? el;
+    const path = Array.from({ length: DRAG_STEPS }, (_, i) => [x + ((toX - x) * (i + 1)) / DRAG_STEPS, y + ((toY - y) * (i + 1)) / DRAG_STEPS]);
+    const held = { button: 0, buttons: 1, detail: 1 };
+    hover(el, x, y);
+    mouse(el, "pointerdown", x, y, held);
+    if (mouse(el, "mousedown", x, y, held)) focusable(el)?.focus({ preventScroll: true });
+    const source = draggableAt(el);
+    if (source) {
+      const dropped = await dragNative(source, x, y, path, target);
+      if (dropped !== null) return dropped;
+    }
+    let over = el;
+    for (const [px, py] of path) {
+      await pause(20);
+      const next = target(px, py);
+      if (next !== over) {
+        mouse(over, "pointerout", px, py, held);
+        mouse(over, "mouseout", px, py, held);
+        mouse(next, "pointerover", px, py, held);
+        mouse(next, "mouseover", px, py, held);
+        over = next;
+      }
+      mouse(over, "pointermove", px, py, { ...held, button: -1 });
+      mouse(over, "mousemove", px, py, held);
+      showCursor(px, py);
+    }
+    await pause(80); // let the page catch up with the last move
+    mouse(over, "pointerup", toX, toY, { ...held, buttons: 0 });
+    mouse(over, "mouseup", toX, toY, { ...held, buttons: 0 });
+    return `Dragged ${describe(el)} to ${describe(over)}. Check the page: some sites ignore simulated dragging. If a slider didn't move, focus it and press arrow keys.`;
+  }
+
+  // HTML drag and drop (draggable="true"). Returns null if the page cancels it, which means
+  // that it follows the pointer itself.
+  async function dragNative(source, x, y, path, target) {
+    // window.* builds the objects in the page's realm; otherwise the page can't read them.
+    const dataTransfer = new window.DataTransfer();
+    dataTransfer.effectAllowed = "all";
+    const fire = (el, type, px, py, cancelable = true) => el.dispatchEvent(new window.DragEvent(type, {
+      bubbles: true, cancelable, composed: true, view: window, clientX: px, clientY: py, screenX: px + screenX, screenY: py + screenY, buttons: 1, dataTransfer,
+    }));
+    if (!fire(source, "dragstart", x, y)) return null;
+    mouse(source, "pointercancel", x, y);
+    let over = null, accepted = false;
+    for (const [px, py] of path) {
+      await pause(20);
+      fire(source, "drag", px, py);
+      const next = target(px, py);
+      if (next !== over) {
+        fire(next, "dragenter", px, py);
+        if (over) fire(over, "dragleave", px, py, false);
+        over = next;
+      }
+      accepted = !fire(over, "dragover", px, py); // canceling it is how a page accepts a drop
+      showCursor(px, py);
+    }
+    const [toX, toY] = path.at(-1);
+    if (accepted) fire(over, "drop", toX, toY);
+    else fire(over, "dragleave", toX, toY, false);
+    fire(source, "dragend", toX, toY, false);
+    return accepted ? `Dragged ${describe(source)} onto ${describe(over)}.` : `Dragged ${describe(source)} to ${describe(over)}, but the page doesn't accept a drop there.`;
+  }
+
+  // The browser only moves a slider's thumb for real input, so set the value it would get.
+  function dragRange(el, toX, toY) {
+    const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+    const min = Number(el.min || 0), max = Number(el.max || 100);
+    let part = r.height > r.width ? (r.bottom - toY) / r.height : (toX - r.left) / r.width;
+    if (r.height <= r.width && cs.direction === "rtl") part = 1 - part;
+    // The browser rounds it to the step.
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, min + Math.min(1, Math.max(0, part)) * (max - min));
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    return `Moved ${describe(el)} to ${el.value}.`;
   }
 
   const KEY_ALIASES = { return: "Enter", enter: "Enter", esc: "Escape", escape: "Escape", tab: "Tab", backspace: "Backspace", delete: "Delete", del: "Delete", space: " ", up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", arrowup: "ArrowUp", arrowdown: "ArrowDown", arrowleft: "ArrowLeft", arrowright: "ArrowRight", home: "Home", end: "End", pageup: "PageUp", pagedown: "PageDown", page_up: "PageUp", page_down: "PageDown" };
@@ -325,8 +414,12 @@
     return document.scrollingElement;
   }
 
-  function computer({ action, point, ref, text, direction, amount }) {
-    let el = null, x, y;
+  async function computer({ action, point, ref, to, toRef, text, direction, amount }) {
+    let el = null, x, y, toEl = null;
+    if (toRef) {
+      toEl = elFor(toRef);
+      centerOf(toEl); // scrolls it into view, before the start is measured
+    }
     if (ref) {
       el = elFor(ref);
       ({ x, y } = centerOf(el));
@@ -334,7 +427,7 @@
       [x, y] = point;
       el = elementAt(x, y);
     }
-    const needsTarget = ["left_click", "right_click", "double_click", "triple_click", "hover", "scroll_to"].includes(action);
+    const needsTarget = ["left_click", "right_click", "double_click", "triple_click", "hover", "scroll_to", "left_click_drag"].includes(action);
     if (needsTarget && !el) throw new Error(ref ? `Could not find ${ref}.` : point ? `Nothing at (${Math.round(x)}, ${Math.round(y)}) — it may be outside the viewport.` : `${action} needs a coordinate or ref.`);
     if (x != null) showCursor(x, y, action !== "hover");
     else pulse();
@@ -345,6 +438,14 @@
       case "triple_click": click(el, x, y, 3); return `Triple-clicked ${describe(el)}.`;
       case "right_click": click(el, x, y, 1, 2); return `Right-clicked ${describe(el)}.`;
       case "hover": hover(el, x, y); return `Hovering over ${describe(el)}.`;
+      case "left_click_drag": {
+        if (toEl) {
+          const r = toEl.getBoundingClientRect();
+          to = [r.left + r.width / 2, r.top + r.height / 2];
+        }
+        if (!to) throw new Error("left_click_drag needs to_coordinate or to_ref.");
+        return drag(el, x, y, ...to, toEl);
+      }
       case "scroll_to": el.scrollIntoView({ block: "center", behavior: "instant" }); return `Scrolled ${describe(el)} into view.`;
       case "type": {
         if (el) click(el, x, y, 1);
@@ -558,7 +659,7 @@
       setOverlay(mode);
       return { w: innerWidth, h: innerHeight, dpr: devicePixelRatio };
     },
-    computer: (m) => ({ text: computer(m) }),
+    computer: async (m) => ({ text: await computer(m) }),
     read_page: ({ filter, ref_id, max_chars = 50000 }) => {
       pulse();
       const root = ref_id ? elFor(ref_id) : document.body ?? document.documentElement;
@@ -583,10 +684,6 @@
 
   browser.runtime.onMessage.addListener((msg) => {
     if (!msg?.zen || !handlers[msg.cmd]) return;
-    try {
-      return Promise.resolve(handlers[msg.cmd](msg));
-    } catch (err) {
-      return Promise.resolve({ error: String(err?.message ?? err) });
-    }
+    return (async () => handlers[msg.cmd](msg))().catch((err) => ({ error: String(err?.message ?? err) }));
   });
 })();

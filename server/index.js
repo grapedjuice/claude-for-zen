@@ -219,14 +219,17 @@ tool("screenshot",
 
 tool("computer",
   "Mouse and keyboard actions in a tab. Click actions take either a coordinate (from the latest screenshot) or a ref. " +
-  "Actions: left_click, right_click, double_click, triple_click, hover, type (text into the focused element), " +
+  "Actions: left_click, right_click, double_click, triple_click, left_click_drag (from coordinate or ref to to_coordinate or " +
+  "to_ref; also moves sliders), hover, type (text into the focused element), " +
   'key (space-separated keys like "Enter", "ctrl+a", "Backspace Backspace"), scroll, scroll_to (ref), wait, ' +
   "screenshot, zoom (region of the screenshot at higher detail).",
   {
-    action: z.enum(["left_click", "right_click", "double_click", "triple_click", "hover", "type", "key",
+    action: z.enum(["left_click", "right_click", "double_click", "triple_click", "left_click_drag", "hover", "type", "key",
       "scroll", "scroll_to", "wait", "screenshot", "zoom"]),
     coordinate: z.array(z.number()).length(2).optional().describe("[x, y] in screenshot pixels."),
     ref: ref.optional(),
+    to_coordinate: z.array(z.number()).length(2).optional().describe("Where left_click_drag ends, [x, y] in screenshot pixels."),
+    to_ref: ref.optional().describe("Element left_click_drag ends on, instead of to_coordinate."),
     text: z.string().optional().describe("Text for type, or keys for key."),
     scroll_direction: z.enum(["up", "down", "left", "right"]).optional(),
     scroll_amount: z.number().int().min(1).max(20).optional().describe("Scroll ticks (default 3)."),
