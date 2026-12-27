@@ -45,7 +45,9 @@ if (process.argv.includes("--pair")) {
 }
 
 const hmac = (msg) => crypto.createHmac("sha256", Buffer.from(KEY, "hex")).update(msg).digest("hex");
-const safeEqual = (a, b) => typeof a === "string" && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+// The format check also guarantees equal byte lengths, without which timingSafeEqual throws.
+const validProof = (proof, msg) =>
+  typeof proof === "string" && /^[0-9a-f]{64}$/.test(proof) && crypto.timingSafeEqual(Buffer.from(proof), Buffer.from(hmac(msg)));
 
 // ---------- WebSocket side (extension) ----------
 
@@ -90,12 +92,16 @@ wss.on("connection", (socket) => {
   // Unauthenticated sockets get a few seconds to answer, then they're dropped.
   const authTimer = setTimeout(() => { if (!authed) socket.close(4001, "auth timeout"); }, 5000);
 
+  // Without a listener, a malformed frame from any local process would crash the bridge.
+  socket.on("error", (err) => log(`socket error: ${err.message}`));
+
   socket.on("message", (raw) => {
     let msg;
     try { msg = JSON.parse(raw.toString()); } catch { return; }
+    if (!msg) return;
     if (!authed) {
       if (msg.type !== "hello") return;
-      if (!safeEqual(msg.proof, hmac(`zen-ext:${challenge}`)) || typeof msg.nonce !== "string" || msg.nonce.length < 16) {
+      if (!validProof(msg.proof, `zen-ext:${challenge}`) || typeof msg.nonce !== "string" || msg.nonce.length < 16) {
         lastPairingFailure = Date.now();
         log("rejected an extension that isn't paired with this bridge");
         socket.close(4001, "not paired");
