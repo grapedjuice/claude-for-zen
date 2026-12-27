@@ -97,7 +97,12 @@ async function connect(port) {
       state.needsPairing = false;
       state.conns.set(port, { ws, session: msg.session, cwd: msg.cwd, pid: msg.pid, since: Date.now() });
       broadcast();
-    } else if (msg.type === "call" && verified && TOOLS.hasOwnProperty(msg.tool)) {
+    } else if (msg.type === "call" && verified) {
+      if (!Object.hasOwn(TOOLS, msg.tool)) {
+        const error = `This version of the Claude for Zen extension doesn't support "${msg.tool}". Ask the user to update the extension in Zen.`;
+        ws.send(JSON.stringify({ type: "result", id: msg.id, error }));
+        return;
+      }
       // Not awaited: calls run concurrently; only the handshake is ordered.
       const session = state.conns.get(port)?.session ?? "Claude";
       runTool(msg.tool, msg.args ?? {}, session).then((reply) => {
