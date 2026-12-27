@@ -433,6 +433,7 @@ const SUMMARY = {
   screenshot: () => "visible area",
   tabs_context: (a) => a.all_windows ? "all windows" : "current window",
   get_page_text: () => "page text",
+  wait_for: (a) => `${a.selector ?? `“${a.text}”`}${a.gone ? " to disappear" : ""}`,
   read_console_messages: (a) => a.onlyErrors ? "errors only" : "all messages",
   read_network_requests: (a) => a.urlPattern ? `matching “${a.urlPattern}”` : "all requests",
 };
@@ -532,6 +533,32 @@ const TOOLS = {
   async get_page_text({ tabId, max_chars }) {
     const res = await contentOk(await resolveTab(tabId), { cmd: "page_text", max_chars });
     return text(res.text);
+  },
+
+  // Polls from here instead of watching inside the page, so it carries on across navigations.
+  async wait_for({ text: wanted, selector, gone = false, timeout = 10, tabId }) {
+    let tab = await resolveTab(tabId);
+    if (!wanted?.trim() === !selector?.trim()) throw new Error("wait_for needs either text or selector.");
+    const start = Date.now();
+    const seconds = () => `${((Date.now() - start) / 1000).toFixed(1)}s`;
+    const what = selector ? `Element ${selector}` : `Text "${wanted}"`;
+    for (;;) {
+      let res = null, unreachable = null;
+      try {
+        res = await withTimeout(content(tab, { cmd: "present", text: wanted, selector }), 5000, "the page didn't answer");
+      } catch (err) {
+        unreachable = err; // normal while a page is loading
+      }
+      if (res?.error) throw new Error(res.error);
+      // A page that's still loading may not have shown it yet, so it can't be gone.
+      if (res && (gone ? !res.found && !res.loading : res.found)) return text(`${what} ${gone ? "is gone" : "is there"} (${seconds()}).${res.line ? `\n${res.line}` : ""}`);
+      if (Date.now() - start >= timeout * 1000) {
+        throw unreachable ?? new Error(`${what} ${gone ? "is still there" : "didn't appear"} after ${seconds()}. Call read_page or screenshot to see the page.`);
+      }
+      await sleep(250);
+      if (state.paused) throw new Error("The user paused Claude in Zen.");
+      tab = await resolveTab(tab.id); // fails if it was closed
+    }
   },
 
   async javascript({ code, tabId }) {
