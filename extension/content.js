@@ -570,6 +570,10 @@
     find: ({ query }) => { pulse(); return { text: find(query) }; },
     form_input: ({ ref, value }) => ({ text: formInput(ref, value) }),
     page_text: ({ max_chars }) => { pulse(); return { text: pageText(max_chars) }; },
+    page_size: () => {
+      const root = document.documentElement;
+      return { w: Math.max(root.scrollWidth, root.clientWidth), h: Math.max(root.scrollHeight, document.body?.scrollHeight ?? 0, innerHeight) };
+    },
     console: ({ onlyErrors, pattern, limit = 100, clear }) => {
       const consoleBuf = window.__zenConsole?.buf;
       if (!consoleBuf) return { notHooked: true };

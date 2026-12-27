@@ -5,6 +5,7 @@
 const PORTS = Array.from({ length: 10 }, (_, i) => 47321 + i);
 const MAX_SHOT_EDGE = 1456;
 const MAX_SHOT_PIXELS = 1_150_000;
+const MAX_PAGE_SHOTS = 8;
 const LOG_LIMIT = 60;
 
 const state = {
@@ -306,18 +307,27 @@ function loadImage(dataUrl) {
   });
 }
 
+// Runs fn(viewport) while the overlay is hidden. The viewport is null if the page can't be reached.
+async function withoutOverlay(tab, fn) {
+  let vp = null;
+  try { vp = await withTimeout(content(tab, { cmd: "overlay", mode: "hide" }), 3000, "overlay"); } catch {}
+  await sleep(60);
+  try {
+    return await fn(vp);
+  } finally {
+    if (vp) content(tab, { cmd: "overlay", mode: "show" }).catch(() => {});
+  }
+}
+
 async function capture(tab) {
   if (!tab.active) {
     await browser.tabs.update(tab.id, { active: true });
     await sleep(250);
   }
-  let vp = null;
-  try { vp = await withTimeout(content(tab, { cmd: "overlay", mode: "hide" }), 3000, "overlay"); } catch {}
-  await sleep(60);
   const grab = () => withTimeout(browser.tabs.captureVisibleTab(tab.windowId, { format: "png" }), 10000,
     "Zen didn't paint the tab in time — is the window minimized?");
-  let dataUrl;
-  try {
+  return withoutOverlay(tab, async (vp) => {
+    let dataUrl;
     try {
       dataUrl = await grab();
     } catch (err) {
@@ -327,12 +337,30 @@ async function capture(tab) {
       await sleep(400);
       dataUrl = await grab();
     }
-  } finally {
-    if (vp) content(tab, { cmd: "overlay", mode: "show" }).catch(() => {});
-  }
-  const img = await loadImage(dataUrl);
-  const cssW = vp?.w ?? img.naturalWidth / (vp?.dpr ?? 1);
-  return { img, cssW };
+    const img = await loadImage(dataUrl);
+    const cssW = vp?.w ?? img.naturalWidth / (vp?.dpr ?? 1);
+    return { img, cssW };
+  });
+}
+
+// The whole page in slices, because a single image would be scaled down until it's unreadable.
+async function fullPage(tab) {
+  const { w, h } = await contentOk(tab, { cmd: "page_size" });
+  const zoomed = await browser.tabs.getZoom(tab.id); // captureTab multiplies its scale by this
+  const covered = Math.min(h, MAX_PAGE_SHOTS * MAX_SHOT_EDGE);
+  const images = await withoutOverlay(tab, async () => {
+    const shots = [];
+    for (let y = 0; y < covered; y += MAX_SHOT_EDGE) {
+      const height = Math.min(MAX_SHOT_EDGE, covered - y);
+      const scale = fit(w, MAX_SHOT_EDGE)[0] / w / zoomed;
+      const url = await withTimeout(browser.tabs.captureTab(tab.id, { format: "jpeg", quality: 85, rect: { x: 0, y, width: w, height }, scale }), 6000,
+        "Zen didn't paint the page in time — is the window minimized?");
+      shots.push({ type: "image", data: url.split(",")[1], mimeType: "image/jpeg" });
+    }
+    return shots;
+  });
+  const cut = covered < h ? ` Only the first ${covered} of ${h}px are shown; use get_page_text or scroll for the rest.` : "";
+  return { content: [...images, { type: "text", text: `Full page of tab ${tab.id} in ${images.length} image(s) from top to bottom, for reading only: their coordinates can't be clicked.${cut} "${tab.title}" — ${tab.url}` }] };
 }
 
 function toJpeg(img, sx, sy, sw, sh, w, h) {
@@ -430,7 +458,7 @@ const SUMMARY = {
   tabs_select: (a) => `tab ${a.tabId}`,
   resize_window: (a) => `${a.width}×${a.height}`,
   read_page: (a) => a.filter === "interactive" ? "interactive elements" : "full page",
-  screenshot: () => "visible area",
+  screenshot: (a) => a.full_page ? "full page" : "visible area",
   tabs_context: (a) => a.all_windows ? "all windows" : "current window",
   get_page_text: () => "page text",
   read_console_messages: (a) => a.onlyErrors ? "errors only" : "all messages",
@@ -492,8 +520,9 @@ const TOOLS = {
     return text(`${loaded ? "Loaded" : "Still loading (timed out waiting)"}: "${t.title}" — ${t.url}`);
   },
 
-  async screenshot({ tabId }) {
-    return screenshot(await resolveTab(tabId));
+  async screenshot({ tabId, full_page }) {
+    const tab = await resolveTab(tabId);
+    return full_page ? fullPage(tab) : screenshot(tab);
   },
 
   async computer(args) {

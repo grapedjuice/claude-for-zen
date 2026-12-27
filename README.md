@@ -156,7 +156,7 @@ Ask Claude Code to do things in the browser in plain language:
 > compare the prices on these three open tabs
 ```
 
-Claude starts by listing your tabs, then reads pages and acts on elements by reference. It takes screenshots when the layout matters.
+Claude starts by listing your tabs, then reads pages and acts on elements by reference. It takes screenshots when the layout matters, of the visible part or of the whole page.
 
 - **Pause or stop.** Click **Stop** on the in-page bar, or turn off the switch in the popup. Claude gets a clear "paused" error until you turn it back on.
 - **Choose the tab.** Claude acts on whatever tab you tell it to. If you don't name one, it uses the active tab in the focused window.
@@ -212,6 +212,7 @@ Claude Code ──MCP over stdio──▶ bridge (server/index.js) ◀──WebS
 - **Synthesized input.** Firefox has no `chrome.debugger` API, so clicks and keys are generated inside the page and have `event.isTrusted = false`. Most sites don't care, but some captchas and anti-bot checks ignore this kind of input.
 - **Native dropdowns.** `<select>` dropdowns can't be opened by clicking. Claude uses `form_input` for them instead.
 - **Iframes.** The extension only works in a page's top-level frame, so it can't type into fields inside iframes.
+- **Full-page screenshots.** They end after about 11,600 pixels. Content that loads while scrolling, or that scrolls inside the page, is missing.
 - **Browser pages.** `about:` pages and addons.mozilla.org are off-limits to all extensions.
 - **Console capture.** Capture starts while a Claude Code session is connected. For tabs that were opened before that, reload the tab to capture its logs.
 - **Firefox release builds.** Regular Firefox ignores `xpinstall.signatures.required`. In release Firefox, load the extension temporarily from `about:debugging` (it's removed when the browser restarts), or use Developer Edition, Nightly, or ESR.

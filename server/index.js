@@ -214,8 +214,9 @@ tool("navigate",
   { url: z.string(), tabId });
 
 tool("screenshot",
-  "Capture the visible part of a tab as an image. The tab is brought to the front first.",
-  { tabId });
+  "Capture the visible part of a tab as an image. The tab is brought to the front first. With full_page, capture the whole page " +
+  "as one or more images from top to bottom; these are for reading only, so take a normal screenshot before clicking by coordinate.",
+  { full_page: z.boolean().optional(), tabId });
 
 tool("computer",
   "Mouse and keyboard actions in a tab. Click actions take either a coordinate (from the latest screenshot) or a ref. " +
