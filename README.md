@@ -198,7 +198,7 @@ Claude Code ──MCP over stdio──▶ bridge (server/index.js) ◀──WebS
 ## Security
 
 - **Mutual authentication.** The bridge and the extension each prove they hold the pairing key with an HMAC-SHA256 challenge–response that uses fresh nonces in both directions. The extension ignores commands from any bridge that can't prove the key. The bridge drops any extension that can't, within 5 seconds. Other extensions, other local programs, and other users on the same machine can't pose as either side.
-- **The key stays private.** It lives in `~/.claude-for-zen/pairing-key`, inside your user profile.
+- **The key stays private.** It lives in `~/.claude-for-zen/pairing-key`, inside your user profile. The extension keeps its copy in a form that can sign but not be read back, out of reach of web pages and of code from the `javascript` tool.
 - **Websites can't reach it.** The bridge listens on `127.0.0.1` only. It accepts WebSocket connections only from `moz-extension://` origins with a loopback `Host` header, which blocks DNS-rebinding tricks. Its HTTP probe returns only `{bridge, version}`.
 - **Page scripts can't change settings.** Pairing and settings can only be changed from the popup. Code running in the page, including code from the `javascript` tool, can only press Stop.
 - **Passwords are masked.** `read_page` shows password fields as `••••`.

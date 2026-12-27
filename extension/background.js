@@ -19,26 +19,59 @@ const network = new Map(); // tabId -> requests[]
 
 // ---------- pairing ----------
 
-let cachedKey;
-async function pairingKey() {
-  if (cachedKey === undefined) cachedKey = (await browser.storage.local.get("pairingKey")).pairingKey ?? null;
-  return cachedKey;
+// Code from the javascript tool can read storage.local, but not this page's IndexedDB. And
+// what's stored there is a key object that can only sign, so nothing can read the key back.
+function keyStore(mode, run) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("pairing", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("keys");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction("keys", mode);
+      const req = run(tx.objectStore("keys"));
+      tx.oncomplete = () => { open.result.close(); resolve(req.result); };
+      tx.onabort = () => { open.result.close(); reject(tx.error); };
+    };
+  });
+}
+
+const KEY_FORMAT = /^[0-9a-f]{64}$/;
+async function storeKey(keyHex) {
+  const raw = new Uint8Array(keyHex.match(/../g).map((h) => parseInt(h, 16)));
+  const key = await crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  await keyStore("readwrite", (s) => s.put(key, "pairing"));
+  return key;
+}
+
+async function loadKey() {
+  let key = await keyStore("readonly", (s) => s.get("pairing"));
+  // Up to version 1.0.0 the key was in storage.local. Never let that copy replace a newer
+  // key: code from the javascript tool could have put it there.
+  const { pairingKey: old } = await browser.storage.local.get("pairingKey");
+  if (old !== undefined) {
+    if (!key && KEY_FORMAT.test(old)) key = await storeKey(old);
+    await browser.storage.local.remove("pairingKey");
+  }
+  return key ?? null;
+}
+
+let cachedKey; // promise of the key, or of null if there is none
+function pairingKey() {
+  return (cachedKey ??= loadKey().catch((err) => { cachedKey = undefined; throw err; }));
 }
 
 const randomHex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-async function hmac(keyHex, message) {
-  const raw = new Uint8Array(keyHex.match(/../g).map((h) => parseInt(h, 16)));
-  const key = await crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+async function hmac(key, message) {
   const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message));
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 async function setPairingKey(key) {
   key = String(key ?? "").trim().toLowerCase();
-  if (!/^[0-9a-f]{64}$/.test(key)) throw new Error("That doesn't look like a pairing key (64 hex characters).");
-  await browser.storage.local.set({ pairingKey: key });
-  cachedKey = key;
+  if (!KEY_FORMAT.test(key)) throw new Error("That doesn't look like a pairing key (64 hex characters).");
+  await pairingKey().catch(() => {}); // finish moving an old key first, or it could win
+  cachedKey = Promise.resolve(await storeKey(key));
   state.needsPairing = false;
   // Drop sessions authenticated with the old key and reconnect with the new one.
   for (const c of state.conns.values()) c.ws.close();
