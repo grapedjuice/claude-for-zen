@@ -13,6 +13,11 @@ const state = {
   conns: new Map(), // port -> { ws, session, cwd, pid, since }
   log: [], // newest first
 };
+// A pause must survive a restart of Zen or of the extension.
+const pauseLoaded = browser.storage.local.get("paused").then((s) => {
+  state.paused ||= !!s.paused;
+  broadcast();
+});
 const connecting = new Set();
 const shotScale = new Map(); // tabId -> CSS px per screenshot px
 const network = new Map(); // tabId -> requests[]
@@ -130,6 +135,13 @@ scan();
 
 // ---------- popup / overlay state ----------
 
+function setPaused(paused) {
+  state.paused = paused;
+  browser.storage.local.set({ paused });
+  broadcast();
+  if (paused) hideAllOverlays();
+}
+
 function snapshot() {
   return {
     paused: state.paused,
@@ -174,18 +186,14 @@ browser.runtime.onMessage.addListener((msg, sender) => {
   // pairing and state are for the popup alone.
   const fromPopup = sender.url === browser.runtime.getURL("popup/popup.html");
   if (msg?.type === "setPaused" && msg.paused && !fromPopup) {
-    state.paused = true;
-    broadcast();
-    hideAllOverlays();
+    setPaused(true);
     return Promise.resolve(snapshot());
   }
   if (!fromPopup) return;
   if (msg?.type === "setPairingKey") return setPairingKey(msg.key).then(snapshot);
   if (msg?.type === "getState") return Promise.resolve(snapshot());
   if (msg?.type === "setPaused") {
-    state.paused = !!msg.paused;
-    broadcast();
-    if (state.paused) hideAllOverlays();
+    setPaused(!!msg.paused);
     return Promise.resolve(snapshot());
   }
   if (msg?.type === "clearLog") {
@@ -438,6 +446,7 @@ const SUMMARY = {
 };
 
 async function runTool(name, args, session) {
+  await pauseLoaded;
   if (state.paused) {
     return { error: "The user paused Claude in Zen. Ask them to resume it from the Claude for Zen toolbar button." };
   }
