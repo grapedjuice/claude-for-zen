@@ -176,6 +176,7 @@ Claude starts by listing your tabs, then reads pages and acts on elements by ref
 | `find` | Find elements by role, name, or text. |
 | `form_input` | Set text fields, selects, checkboxes, radios, and contenteditables by `ref`. |
 | `get_page_text` | Readable text of the page. |
+| `wait_for` | Wait until text or an element (CSS selector) appears or disappears, up to 30 seconds. |
 | `javascript` | Run JavaScript and return the last expression. Top-level `await` works. |
 | `read_console_messages` | Console output and uncaught errors for a tab. |
 | `read_network_requests` | Requests the tab made since it loaded. |

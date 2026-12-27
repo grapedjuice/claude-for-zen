@@ -449,6 +449,16 @@
     return head + (t.length > max ? t.slice(0, max) + "\n…(truncated)" : t);
   }
 
+  // Only what the user can see counts, so a hidden "Loading…" is gone.
+  function present({ text, selector }) {
+    if (selector) {
+      const el = [...document.querySelectorAll(selector)].find(visible);
+      return el ? { found: true, line: line(el, roleOf(el), 0) } : { found: false };
+    }
+    const flat = (s) => (s ?? "").replace(/\s+/g, " ").toLowerCase();
+    return { found: flat(document.body?.innerText).includes(flat(text).trim()) };
+  }
+
   // ---------- overlay ----------
 
   let overlayHost = null, overlay = null, idleTimer = null, hiddenForShot = false;
@@ -568,6 +578,7 @@
       return { text: head + "\n" + (text || "(no visible content)") + (truncated ? `\n…(truncated at ${max_chars} chars — use ref_id or filter: "interactive" to narrow)` : "") };
     },
     find: ({ query }) => { pulse(); return { text: find(query) }; },
+    present: (m) => { pulse(); return { ...present(m), loading: document.readyState === "loading" }; },
     form_input: ({ ref, value }) => ({ text: formInput(ref, value) }),
     page_text: ({ max_chars }) => { pulse(); return { text: pageText(max_chars) }; },
     console: ({ onlyErrors, pattern, limit = 100, clear }) => {

@@ -255,6 +255,17 @@ tool("form_input",
 tool("get_page_text", "Extract the readable text of the page (main/article content first).",
   { max_chars: z.number().int().optional(), tabId });
 
+tool("wait_for",
+  "Wait until text or an element is visible on the page, or with gone until it no longer is. Returns as soon as that's the case, " +
+  "so prefer it over computer's wait. Keeps waiting across page loads. Fails after the timeout.",
+  {
+    text: z.string().optional().describe("Visible text to look for (case-insensitive). Give either this or selector."),
+    selector: z.string().optional().describe('CSS selector, e.g. "dialog[open]" or "#results li".'),
+    gone: z.boolean().optional().describe("Wait until it has disappeared instead."),
+    timeout: z.number().min(0).max(30).optional().describe("Seconds to wait at most (default 10)."),
+    tabId,
+  });
+
 tool("javascript",
   "Run JavaScript in the tab and return the value of the last expression (top-level await works). Runs in the " +
   "extension's isolated world with full DOM access; reach page globals via window.wrappedJSObject. Return JSON-able values. " +
