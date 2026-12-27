@@ -158,7 +158,7 @@ Ask Claude Code to do things in the browser in plain language:
 
 Claude starts by listing your tabs, then reads pages and acts on elements by reference. It takes screenshots when the layout matters.
 
-- **Pause or stop.** Click **Stop** on the in-page bar, or turn off the switch in the popup. Claude gets a clear "paused" error until you turn it back on.
+- **Pause or stop.** Click **Stop** on the in-page bar, or turn off the switch in the popup. Claude gets a clear "paused" error until you turn it back on, even after a restart of Zen.
 - **Choose the tab.** Claude acts on whatever tab you tell it to. If you don't name one, it uses the active tab in the focused window.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
